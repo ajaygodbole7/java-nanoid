@@ -1,0 +1,19 @@
+{
+  "mode": "FULL",
+  "timestamp": "20261221T064956Z",
+  "os": "Ubuntu 26.04.1 LTS (kernel 6.8.0-117-generic)",
+  "arch": "aarch64",
+  "cpu": "Apple aarch64",
+  "performanceCores": 6,
+  "efficiencyCores": 0,
+  "logicalCpus": 6,
+  "memoryBytes": 12513599488,
+  "power": "host AC Power",
+  "container": "eclipse-temurin@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677",
+  "java": "openjdk version \"25.0.5.1\" 2026-11-17 LTS OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS) OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)",
+  "jvmArgs": "-Xms2g -Xmx2g -XX:+AlwaysPreTouch",
+  "jmhArgs": "-f 3 -wi 5 -w 2s -i 5 -r 2s",
+  "threadCounts": "1 6 ",
+  "gitCommit": "84abebe0838c3554fd6ff02d67c0b240e0d86029",
+  "gitDirty": true
+}

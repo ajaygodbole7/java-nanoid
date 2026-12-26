@@ -1,0 +1,10 @@
+{
+  "name": "java-nanoid-upstream-oracle",
+  "private": true,
+  "type": "module",
+  "description": "Runs upstream nanoid to produce known answers for java-nanoid. See upstream.mjs.",
+  "dependencies": {
+    "nanoid": "6.0.2",
+    "nanoid-dictionary": "5.0.0"
+  }
+}

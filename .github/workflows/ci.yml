@@ -1,0 +1,33 @@
+# CI: JDK 25 full, JDK 26 build. Benchmarks never run here.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: JDK ${{ matrix.java }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, java: '25', full: true }
+          - { os: ubuntu-latest, java: '26', full: false }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Build (Error Prone on JDK 25 only)
+        run: ./mvnw -B verify ${{ matrix.java != '25' && '-DskipErrorProne' || '' }}
+      - name: Mutation testing (JDK 25 only)
+        if: matrix.full
+        run: ./mvnw -B -Ppit verify
