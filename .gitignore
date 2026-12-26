@@ -1,0 +1,16 @@
+target/
+*.class
+*.log
+hs_err_pid*
+.idea/
+*.iml
+.vscode/
+.DS_Store
+.mvn/wrapper/maven-wrapper.jar
+.claude/settings.local.json
+benchmarks/target/
+.project
+.classpath
+.factorypath
+.settings/
+node_modules/
