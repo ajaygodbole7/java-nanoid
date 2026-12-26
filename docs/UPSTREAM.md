@@ -1,7 +1,10 @@
 # Upstream coverage
 
-This document compares java-nanoid with each export and each test of upstream. The reference is nanoid 6.0.2
-(git tag `6.0.2`, commit `3167e10`) and nanoid-dictionary 5.0.0. `DESIGN.md` §1 tells what the port keeps.
+This document compares java-nanoid with each export and each test of upstream.
+
+- The reference is nanoid 6.0.2 (git tag `6.0.2`, commit `3167e10`).
+- The alphabets come from nanoid-dictionary 5.0.0.
+- [DESIGN.md](DESIGN.md) §1 tells what the port keeps.
 
 Status values:
 
@@ -12,7 +15,7 @@ Status values:
 
 ## Exports
 
-From `package.json` (`exports`, `bin`) and `index.d.ts`.
+The source of this list is `package.json` (`exports`, `bin`) and `index.d.ts`.
 
 | Upstream | Status | java-nanoid | Note |
 |---|---|---|---|
@@ -21,7 +24,7 @@ From `package.json` (`exports`, `bin`) and `index.d.ts`.
 | `customRandom(alphabet, size, getRandom)` | Adapted | `NanoId.of(alphabet, size, random)` | Takes a `SecureRandom`, not a function |
 | `urlAlphabet` | Ported | `Alphabet.URL_ALPHABET` | Same characters, same order |
 | `random(bytes)` | Omitted | none | The JDK has `SecureRandom.nextBytes` |
-| `nanoid/non-secure` (`nanoid`, `customAlphabet`) | Omitted | none | An insecure option eventually gets used for tokens |
+| `nanoid/non-secure` (`nanoid`, `customAlphabet`) | Omitted | none | People use an insecure option for tokens by mistake |
 | `nanoid` command-line tool (`bin`) | Omitted | none | A Java library jar has no command line |
 | Browser and React Native build (`index.browser.js`) | Not applicable | none | The port runs on the JVM only |
 | Minified build (`nanoid.js`) | Not applicable | none | JavaScript bundle size |
@@ -30,8 +33,9 @@ From `package.json` (`exports`, `bin`) and `index.d.ts`.
 
 ## Tests
 
-Upstream runs `test/index.test.js` two times, for Node and for the browser build. This table lists each test
-one time. Test names in the java-nanoid column are `Class.method`.
+- Upstream runs `test/index.test.js` two times: for Node and for the browser build.
+- These tables list each test one time.
+- Test names in the java-nanoid column are `Class.method`.
 
 ### `nanoid`
 
@@ -40,13 +44,13 @@ one time. Test names in the java-nanoid column are `Class.method`.
 | is ready for 0 size | Adapted | `NanoIdTest.rejectsSizesOutsideOneTo1024` | Size 0 throws `IllegalArgumentException` |
 | generates URL-friendly IDs | Ported | `NanoIdTest.randomNanoIdIs21UrlAlphabetCharacters` | |
 | changes ID length | Ported | `NanoIdTest.randomNanoIdWithSizeGivesThatManyUrlAlphabetCharacters` | |
-| generates large IDs | Ported | `NanoIdTest.acceptsEverySizeFromOneTo1024` | Upstream uses 1,000; the port tests up to 1,024 |
+| generates large IDs | Ported | `NanoIdTest.acceptsEverySizeFromOneTo1024` | Upstream uses 1,000. The port tests up to 1,024 |
 | generates IDs bigger than pool size | Not applicable | `NanoIdTest.rejectsSizesOutsideOneTo1024` | No pool. The largest size is 1,024 |
 | accepts string | Not applicable | none | Java sizes are `int` |
 | has no collisions | Ported | `NanoIdTest.randomNanoIdDiffersEachCall`, `ConcurrencyTest` | `ConcurrencyTest` checks 1,000,000 IDs |
 | avoids pool pollution, infinite loop | Not applicable | none | No pool, and sizes are `int` |
 | throws on negative or too big ID length | Adapted | `NanoIdTest.rejectsSizesOutsideOneTo1024` | Sizes outside 1 to 1,024 throw `IllegalArgumentException` |
-| has flat distribution | Ported | `UniformityTest`, `SamplerKnownAnswersTest.everyByteOnce…` | Stronger: chi-square by symbol, position, and pair; and every byte value through every alphabet size from 2 to 94 |
+| has flat distribution | Ported | `UniformityTest`, `SamplerKnownAnswersTest.everyByteOnce…` | More tests: chi-square by symbol, position, and pair. Each byte value goes through each alphabet size from 2 to 94 |
 | prevent collision with proxy number | Not applicable | none | JavaScript `valueOf` coercion and the pool |
 | recovers from crypto errors | Ported | `RandomSourceExceptionTest.anExceptionFromTheSourceReachesTheCallerUnchangedAndTheNextCallWorks` | Both samplers. `theGeneratorWorksAgainOnceTheSourceRecovers` also covers a source that returns only rejected bytes |
 
@@ -55,7 +59,7 @@ one time. Test names in the java-nanoid column are `Class.method`.
 | Upstream test | Status | java-nanoid test | Note |
 |---|---|---|---|
 | has options | Adapted | `AlphabetTest.rejectsFewerThanTwoSymbols` | A one-symbol alphabet gives 0 bits, so the port rejects it |
-| has flat distribution | Ported | `UniformityTest`, `SamplerKnownAnswersTest.everyByteOnce…` | Upstream uses 26 letters; the exact test covers every size from 2 to 94 |
+| has flat distribution | Ported | `UniformityTest`, `SamplerKnownAnswersTest.everyByteOnce…` | Upstream uses 26 letters. The exact test covers each size from 2 to 94 |
 | changes size | Adapted | `NanoIdPropertiesTest.idsHaveTheConfiguredLengthAndOnlyAlphabetSymbols` | The size is fixed for each generator |
 | is ready for 0 size | Adapted | `NanoIdTest.rejectsSizesOutsideOneTo1024`, `AlphabetTest.rejectsFewerThanTwoSymbols` | Size 0 and an empty alphabet throw |
 | does not hang when default size is 0 | Not applicable | none | Size 0 and non-ASCII alphabets are rejected |
@@ -94,8 +98,12 @@ one time. Test names in the java-nanoid column are `Class.method`.
 
 ## Gaps
 
-There are no open gaps. One upstream check has a different form in the port:
+There are no open gaps. One upstream check has a different form in the port.
 
-- **Upstream's `customRandom` known answers.** They do not carry over, because the byte order and request size
-  are different. `UpstreamConformanceTest` checks the shared rules instead: for each alphabet size from 2 to 94
-  and each byte value, upstream's own code and the port accept or reject the byte, and map it to the same symbol.
+**Upstream's `customRandom` known answers:**
+
+- They do not apply to the port. The byte order and request size are different.
+- `UpstreamConformanceTest` checks the shared rules instead.
+- For each alphabet size from 2 to 94 and each byte value, upstream's code and the port do the same thing:
+  - Both accept the byte, or both reject it.
+  - Both map an accepted byte to the same symbol.

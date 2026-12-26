@@ -1,23 +1,24 @@
 # Security policy
 
-## Reporting a vulnerability
+## Report a vulnerability
 
-Please **don't open a public issue** for a security problem.
-
-Report it privately through GitHub's private vulnerability reporting: open the repository's **Security**
-tab and choose **Report a vulnerability**. Include what you found, how to reproduce it, and the version or
-commit you tested.
-
-You'll get an acknowledgement, and a fix or an explanation, before anything is made public.
+- Do not open a public issue for a security problem.
+- Use GitHub private vulnerability reporting. Open the **Security** tab of this repository, then select **Report a vulnerability**.
+- Tell us what you found, how to reproduce it, and the version or commit that you tested.
+- You get an acknowledgement. You get a fix or an explanation before the problem becomes public.
 
 ## Supported versions
 
-The project is at 0.1.0 and unreleased. Only the latest commit on `main` gets fixes.
+- The project is at version 0.1.0. It is not released yet.
+- Only the latest commit on `main` gets fixes.
 
-## What counts
+## What is a vulnerability
 
-Anything that breaks a guarantee in [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md): predictable or biased
-IDs, duplicate IDs from the default source after a snapshot restore on Linux, a
-`NullPointerException` or hang from a public method, or random bytes kept between calls.
+A vulnerability breaks a guarantee in [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md). Examples:
 
-Items under "Not guaranteed" in that document are known limits, not vulnerabilities.
+- IDs that are predictable or biased.
+- Duplicate IDs from the default source after an AWS Lambda SnapStart restore.
+- A `NullPointerException` or a hang from a public method.
+- Random bytes that the library keeps between calls.
+
+The items under "Not guaranteed" in that document are known limits. They are not vulnerabilities.

@@ -1,35 +1,54 @@
 # java-nanoid
 
-Secure, URL-friendly random IDs for Java 25+. A port of
-[nanoid](https://github.com/ai/nanoid) by Andrey Sitnik, built for tokens,
-opaque IDs, and short URLs.
+Secure, URL-friendly random IDs for Java 25 and later.
+
+- This library is a Java port of [nanoid](https://github.com/ai/nanoid) by Andrey Sitnik.
+- Use it for tokens, opaque IDs, and short URLs.
 
 ```java
-String id = NanoId.randomNanoId();   // "7s-WuervzXploCW7guStt": 21 characters, 126 bits
+String id = NanoId.randomNanoId();
+// "ANt12Wvwo7UOfJ-7240Nj"  (21 characters, 126 bits)
 ```
 
-- **Secure.** Every ID comes from `SecureRandom`. There is no "fast but predictable" mode.
-- **Unbiased.** Every symbol is equally likely, for any alphabet size (tested with chi-square).
-- **Small.** Three public types, no runtime dependencies, and a few hundred lines of code.
-- **Strict.** Bad input fails at once with `IllegalArgumentException` naming the problem. A broken random
-  source fails with `RandomSourceException` instead of hanging.
+The IDs in the examples on this page are random. Your output is different.
 
-**Use it for** API tokens, session and invite tokens, public IDs in URLs, and short links.
-**Don't use it for database or JPA entity IDs.** Random keys land all over an index, which slows inserts at
-scale. Use a time-ordered ID instead: UUIDv7, [TSID](https://github.com/vladmihalcea/hypersistence-tsid), or
-MongoDB's ObjectId.
+## Features
 
-> **Status:** 0.1.0, unreleased and not yet published. The API may change before 1.0.0.
+- **Secure.** Every ID comes from `SecureRandom`. There is no fast, predictable mode.
+- **No bias.** Each symbol has the same probability, for any alphabet size. Chi-square tests check this.
+- **Small.** Three public types and no runtime dependencies.
+- **Strict.** Bad input throws `IllegalArgumentException`. The message names the problem.
+- **No hangs.** A broken random source throws `RandomSourceException`. The library does not loop forever.
 
-## Requirements and installation
+## When to use it
 
-Java 25 or later. No runtime dependencies.
+Use it for:
 
-The library isn't on Maven Central yet. Build it and install it locally:
+- API tokens.
+- Session tokens and invite tokens.
+- Public IDs in URLs.
+- Short links.
+
+Do not use it for database keys or JPA entity IDs:
+
+- Random keys go to random positions in an index. This makes inserts slow at scale.
+- Use a time-ordered ID: UUIDv7, [TSID](https://github.com/vladmihalcea/hypersistence-tsid), or MongoDB ObjectId.
+
+## Install
+
+- Version 0.1.0 is not released. It is not on Maven Central.
+- The API can change before 1.0.0.
+- Requires Java 25 or later.
+- Has no runtime dependencies.
+- The module name is `io.github.ajaygodbole7.jnanoid`.
+
+Build the library and install it in your local Maven repository:
 
 ```sh
 ./mvnw install
 ```
+
+Then add the dependency:
 
 ```xml
 <dependency>
@@ -39,121 +58,226 @@ The library isn't on Maven Central yet. Build it and install it locally:
 </dependency>
 ```
 
-The module name is `io.github.ajaygodbole7.jnanoid`.
+For Gradle, add `mavenLocal()` to `repositories`, then:
+
+```groovy
+implementation 'io.github.ajaygodbole7:java-nanoid:0.1.0-SNAPSHOT'
+```
 
 ## Quick start
 
-There are three levels. Pick the simplest one that works.
+There are three levels. Use the simplest level that does what you need.
+
+### Level 1: one call
+
+This is like `nanoid()` and `nanoid(size)` in JavaScript. The alphabet is `URL_ALPHABET`.
 
 ```java
-// 1. One-liner, like nanoid() and nanoid(10): URL-safe alphabet, 21 characters (126 bits) by default.
 String id = NanoId.randomNanoId();
+// "ANt12Wvwo7UOfJ-7240Nj"
+
 String shortId = NanoId.randomNanoId(10);
+// "bnvKjfgHJh"
+```
 
-// 2. A generator for your alphabet, like customAlphabet(alphabet): 21 characters.
+### Level 2: your alphabet
+
+This is like `customAlphabet(alphabet)`. The default length is 21 characters.
+
+```java
 NanoId inviteCodes = NanoId.of(Alphabet.NO_LOOKALIKES_SAFE);
-String invite = inviteCodes.generate();
+inviteCodes.generate();
+// "RqrWbjQWQ7BwGCkq9hMFk"
+```
 
-// 3. A generator with an explicit length, and optionally your own SecureRandom (like customRandom).
+### Level 3: your length, and your `SecureRandom` if you want one
+
+This is like `customAlphabet(alphabet, size)` and `customRandom`.
+
+```java
 NanoId shortCodes = NanoId.of(Alphabet.ALPHANUMERIC, 8);
-NanoId fipsIds = NanoId.of(Alphabet.URL_ALPHABET, 21, myFipsSecureRandom);
+shortCodes.generate();
+// "4NZBPERd"
+
+NanoId drbgIds = NanoId.of(Alphabet.URL_ALPHABET, 21, SecureRandom.getInstance("DRBG"));
+drbgIds.generate();
+// "Ou7zMAz0pfurolHfBua4d"
 ```
 
-21 characters is 126 bits only with the 64-symbol URL alphabet. Smaller alphabets give less (21 digits is about
-70 bits). For tokens, ask for the length that gives at least 126 bits:
+For FIPS:
+
+- Give your certified `SecureRandom` to level 3.
+- Do not use `randomNanoId()` or the other factory methods. They request `NativePRNG` by name.
+- See [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md#fips).
+
+### Strength
+
+- 21 characters give 126 bits only with `URL_ALPHABET` (64 symbols).
+- Smaller alphabets give fewer bits.
+- For tokens, use `strongSize()`. It gives the shortest length with at least 126 bits.
 
 ```java
-NanoId tokens = NanoId.of(Alphabet.NUMBERS, Alphabet.NUMBERS.strongSize());   // 38 digits
+NanoId.of(Alphabet.NUMBERS).entropyBits();
+// 69.76048999263462
+
+Alphabet.NUMBERS.strongSize();
+// 38
+
+NanoId tokens = NanoId.of(Alphabet.NUMBERS, Alphabet.NUMBERS.strongSize());
+tokens.generate();
+// "85115925437432077205236501114687192741"
+
+tokens.entropyBits();
+// 126.23326760571977
 ```
 
-> **FIPS:** pass your certified `SecureRandom` with level 3. Don't use `randomNanoId()` or the other
-> factories, which ask for `NativePRNG` by name. See [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md#fips).
+### Share one generator
 
-A `NanoId` is immutable and thread-safe. Create it once, keep it in a `static final` field or a bean, and
-share it. It also works as a `Supplier<String>`:
+- A `NanoId` is immutable and thread-safe.
+- Make it one time. Keep it in a `static final` field or a bean.
+- A `NanoId` is also a `Supplier<String>`.
 
 ```java
-List<String> batch = Stream.generate(inviteCodes).limit(100).toList();
+NanoId invites = NanoId.of(Alphabet.NO_LOOKALIKES_SAFE);
+Stream.generate(invites).limit(3).toList();
+// [kWMNMBnzTgJcQGr9tNLTj, kp6CkHhz8G8LGH6gJwfwg, p79RNtfgNj7GrKknCmzMk]
 ```
 
-Check untrusted input before you look it up:
+### Check untrusted input
+
+- `isValid` checks the length and the characters.
+- It returns `false` for `null`. It never throws.
+- It does not prove that you issued the ID. Look up the ID in your database for that.
 
 ```java
-if (!inviteCodes.isValid(input)) {   // null, wrong length, or a character outside the alphabet
-    return badRequest();             // 400; a well-formed ID that doesn't exist is a 404 from your database
-}
-```
+NanoId ids = NanoId.of(Alphabet.URL_ALPHABET);
 
-`isValid` checks the shape only. It doesn't prove that you issued the ID.
+ids.isValid("ANt12Wvwo7UOfJ-7240Nj");
+// true
+
+ids.isValid(null);
+// false
+
+ids.isValid("abc");                    // wrong length
+// false
+
+ids.isValid("ANt12Wvwo7UOfJ+7240Nj");  // '+' is not in URL_ALPHABET
+// false
+```
 
 ## Alphabets
 
-`URL_ALPHABET` is nanoid's own default. The other nine are the
-[nanoid-dictionary](https://github.com/CyberAP/nanoid-dictionary) alphabets. All keep upstream's characters and
-order. Every generator defaults to 21 characters, as in JavaScript; `strongSize()` is the shortest length that
-gives at least 126 bits.
+- `URL_ALPHABET` is the nanoid default.
+- The other nine come from [nanoid-dictionary](https://github.com/CyberAP/nanoid-dictionary).
+- All alphabets keep the upstream characters and order.
+- The default length is 21 characters for each alphabet, as in JavaScript.
 
 | Constant | Symbols | Bits at 21 characters | `strongSize()` | Example (21 characters) |
 |---|---|---|---|---|
-| `URL_ALPHABET` | 64: `A–Z a–z 0–9 _ -` | 126.0 | 21 | `hgk9WRGpSZNBRZZ1x29JD` |
-| `ALPHANUMERIC` | 62: `0–9 a–z A–Z` | 125.0 | 22 | `RIgHRYKyvHGrTgU2Qr9QU` |
-| `NO_LOOKALIKES` | 49: no `1 l I 0 O o u v 5 S s 2 Z` | 117.9 | 23 | `drxFPVHVV9LVktHrUGB7V` |
-| `NO_LOOKALIKES_SAFE` | 36: also no vowels and a few more | 108.6 | 25 | `qfBcgdLmjMDpnfFMG7tWp` |
-| `UPPERCASE` / `LOWERCASE` | 26 | 98.7 | 27 | `RURMLDCLZYXYQSMLZJVXG` |
-| `HEXADECIMAL_LOWERCASE` / `_UPPERCASE` | 16 | 84.0 | 32 | `c300ea28a9ae17e775b61` |
-| `NUMBERS` | 10 | 69.8 | 38 | `943606443180585899130` |
-| `COOKIE_SAFE` | 77: alphanumerics and ``!#$%&'*+-.^_`\|~`` | 131.6 | 21 | `tvAEJhhF6DM2eIzbbfRP$` |
+| `URL_ALPHABET` | 64: `A–Z a–z 0–9 _ -` | 126.0 | 21 | `X9GnB0On2vrKtTUSdkeqU` |
+| `ALPHANUMERIC` | 62: `0–9 a–z A–Z` | 125.0 | 22 | `g6uSqdzpZcjWU8G5Kc5YH` |
+| `NO_LOOKALIKES` | 49: no `1 l I 0 O o u v 5 S s 2 Z` | 117.9 | 23 | `N9dQDAgACLY8TDYtUcJwY` |
+| `NO_LOOKALIKES_SAFE` | 36: also no vowels and a few more | 108.6 | 25 | `kkMGDbMgQNQdh8QMw699m` |
+| `UPPERCASE`, `LOWERCASE` | 26 | 98.7 | 27 | `VDNBOAAXEHUPOZXAPGVQI` |
+| `HEXADECIMAL_LOWERCASE`, `HEXADECIMAL_UPPERCASE` | 16 | 84.0 | 32 | `058a61f4bd20569d41972` |
+| `NUMBERS` | 10 | 69.8 | 38 | `628513872618449712451` |
+| `COOKIE_SAFE` | 77: alphanumerics and ``!#$%&'*+-.^_`\|~`` | 131.6 | 21 | `$fU9UPC1~FV-6SXUCBn1I` |
 
-- `NO_LOOKALIKES` suits IDs that people or AI agents copy by hand.
-- `NO_LOOKALIKES_SAFE` makes accidental words in customer-facing codes less likely, but doesn't prevent them.
-- `COOKIE_SAFE` contains `'`, `&` and `%`. Encode it for HTML, SQL or URLs like any other text. `URL_ALPHABET`
-  needs no encoding in URLs, headers or JSON.
+Which alphabet to use:
 
-Your own alphabet: `Alphabet.of("0123456789ABCDEFGHJKMNPQRSTVWXYZ")`. It must have 2 to 94 distinct printable
-ASCII characters (`!` to `~`). Spaces, control characters and non-ASCII are rejected, and the error names the
-character and its position.
+- `URL_ALPHABET` needs no encoding in URLs, headers, or JSON.
+- `NO_LOOKALIKES` is good for IDs that people copy by hand.
+- `NO_LOOKALIKES_SAFE` makes accidental words in customer codes less likely. It does not prevent them.
+- `COOKIE_SAFE` contains `'`, `&`, and `%`. Encode it for HTML, SQL, and URLs.
+
+### Your own alphabet
+
+- It must have 2 to 94 different printable ASCII characters (`!` to `~`).
+- The library rejects spaces, control characters, and non-ASCII characters.
+- The error message names the character and its position.
+
+```java
+Alphabet crockford = Alphabet.of("0123456789ABCDEFGHJKMNPQRSTVWXYZ");
+crockford.toString();
+// Alphabet[size=32, symbols=0123456789ABCDEFGHJKMNPQRSTVWXYZ]
+
+NanoId.of(crockford, 10).generate();
+// "WKQE50SHEA"
+
+NanoId.of(Alphabet.NUMBERS, 6).toString();
+// NanoId[size=6, alphabet=0123456789]
+```
+
+### Errors
+
+All bad input throws `IllegalArgumentException`:
+
+```java
+Alphabet.of("aab");
+// alphabet symbol 'a' (U+0061) at index 1 duplicates index 0
+
+Alphabet.of("a b");
+// alphabet symbol U+0020 at index 1 is not printable ASCII ('!' to '~')
+
+NanoId.of(Alphabet.NUMBERS, 0);
+// size must be from 1 to 1024, but was 0
+
+NanoId.of(null);
+// alphabet must not be null
+```
+
+[docs/GUIDE.md](docs/GUIDE.md#errors) lists all the error messages.
 
 ## Differences from JavaScript nanoid
 
-Each one is deliberate. The reasons are in [docs/DESIGN.md](docs/DESIGN.md).
-[docs/UPSTREAM.md](docs/UPSTREAM.md) checks every upstream export and test.
+- Each difference has a reason. The reasons are in [docs/DESIGN.md](docs/DESIGN.md).
+- [docs/UPSTREAM.md](docs/UPSTREAM.md) compares each upstream export and test with the port.
 
 | JavaScript nanoid | java-nanoid | Why |
 |---|---|---|
-| `nanoid/non-secure` build | none; always `SecureRandom` | an insecure option eventually gets used for tokens |
-| any characters, up to 256 symbols | printable ASCII only, 2–94 distinct symbols | no invisible or accented characters in IDs |
-| size 0 gives `""`; no upper limit | size 1–1024 | an empty or multi-gigabyte ID is always a bug |
-| `customAlphabet(a, size)` returns a function that takes a size per call | a generator's size is fixed; `randomNanoId(size)` takes one | `entropyBits()` stays true for a generator |
-| pools pre-generated characters between calls | fresh bytes on every call | a pool is cloned by JVM snapshots |
-| `cookieUnsafe` dictionary | not ported | upstream warns it isn't for servers |
-| `random(bytes)` and the `nanoid` command-line tool | not ported | the JDK has `SecureRandom.nextBytes`; a library jar has no command line |
-| rejection loop has no bound | `RandomSourceException` after 1,000 empty rounds | a broken source must fail, not hang |
-| no validator | `isValid` | screen untrusted input at the edge |
-| links to an external calculator | `Alphabet.sizeFor` | size short IDs in code |
-| `nanoid()`, `customAlphabet`, `customRandom` | `randomNanoId()`, `NanoId.of(...)` | Java naming |
-| uses random bytes in its own order | uses them in a different order, so the same bytes give a different ID | IDs are random, so no one needs both libraries to make the same ID |
+| Has a `nanoid/non-secure` build. | Always uses `SecureRandom`. | People use an insecure option for tokens by mistake. |
+| Accepts any characters, up to 256 symbols. | Accepts printable ASCII only, 2 to 94 different symbols. | IDs must not contain invisible or accented characters. |
+| Size 0 gives `""`. There is no maximum. | Size is 1 to 1024. | An empty ID or a very large ID is always a bug. |
+| `customAlphabet(a, size)` returns a function that takes a size on each call. | The size of a generator does not change. `randomNanoId(size)` takes a size. | `entropyBits()` stays correct for a generator. |
+| Keeps a pool of characters between calls. | Gets new bytes on each call. | JVM snapshots copy a pool. |
+| Has the `cookieUnsafe` dictionary. | Does not have it. | Upstream says that it is not for servers. |
+| Has `random(bytes)` and the `nanoid` command-line tool. | Does not have them. | The JDK has `SecureRandom.nextBytes`. A library jar has no command line. |
+| The retry loop has no limit. | Throws `RandomSourceException` after 1,000 empty rounds. | A broken source must fail, not hang. |
+| Has no validator. | Has `isValid`. | Check untrusted input at the edge of your system. |
+| Links to an external calculator. | Has `Alphabet.sizeFor`. | Choose the length of short IDs in code. |
+| `nanoid()`, `customAlphabet`, `customRandom` | `randomNanoId()`, `NanoId.of(...)` | Java naming. |
+| Uses random bytes in its own order. | Uses them in a different order. The same bytes give a different ID. | IDs are random. Nobody needs both libraries to make the same ID. |
 
 ## Security
 
-- The default source is snapshot-safe on [AWS Lambda SnapStart](https://docs.aws.amazon.com/lambda/latest/dg/snapstart-uniqueness.html). Generate IDs inside the
-  handler, not during init. [Details](docs/GUIDE.md#aws-lambda-snapstart-and-other-jvm-snapshots).
-- [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md): what the library guarantees, and what it doesn't.
-- [SECURITY.md](SECURITY.md): how to report a vulnerability.
+- The default source is safe on [AWS Lambda SnapStart](https://docs.aws.amazon.com/lambda/latest/dg/snapstart-uniqueness.html).
+- Make IDs inside the handler, not during init. See [the guide](docs/GUIDE.md#aws-lambda-snapstart-and-other-jvm-snapshots).
+- [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md) tells what the library guarantees and what it does not.
+- [SECURITY.md](SECURITY.md) tells how to report a vulnerability.
 
-## More
+## Documentation
 
-[docs/GUIDE.md](docs/GUIDE.md) covers choosing a length (`sizeFor`), using IDs as tokens, when the JDK alone is
-enough, sharing IDs with JavaScript, the error rules, JVM snapshots, and measured performance.
+[docs/GUIDE.md](docs/GUIDE.md) has these topics:
+
+- How to choose a length with `sizeFor`.
+- How to compare and store tokens.
+- When the JDK alone is sufficient.
+- How to share IDs with JavaScript.
+- All error messages.
+- JVM snapshots.
+- Performance measurements.
+- Spring configuration.
 
 ## Build
 
 ```sh
-./mvnw verify          # tests, compiler strictness, Error Prone, formatting
-./mvnw -Ppit verify    # plus mutation testing (100% required)
+./mvnw verify          # tests, strict compiler, Error Prone, formatting
+./mvnw -Ppit verify    # also mutation testing (100% required)
 ./mvnw spotless:apply  # fix formatting
 ```
 
 ## Credits and license
 
-MIT. Based on [nanoid](https://github.com/ai/nanoid) by Andrey Sitnik. The alphabets come from
-[nanoid-dictionary](https://github.com/CyberAP/nanoid-dictionary) by Stanislav Lashmanov. See [LICENSE](LICENSE).
+- License: MIT. See [LICENSE](LICENSE).
+- Based on [nanoid](https://github.com/ai/nanoid) by Andrey Sitnik.
+- The alphabets come from [nanoid-dictionary](https://github.com/CyberAP/nanoid-dictionary) by Stanislav Lashmanov.

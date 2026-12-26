@@ -173,3 +173,9 @@ The code matches the plan. Quick map:
   "killed / timed out" separately.
 - **Deferred by the owner:** publishing to Maven Central (review 2 calls this the main adoption barrier),
   and creating or pushing to the GitHub repo.
+- **Docs rewritten in STE bullets (2026-12-26):** README, GUIDE, DESIGN, SECURITY-MODEL, UPSTREAM, SECURITY,
+  CHANGELOG. Style only, no decision changed. Each README example shows real output from the jar in a comment.
+  Before you add an example, run it in jshell (`jshell --class-path target/*.jar`). Do not write the output
+  from memory: 21 `a` characters pass `URL_ALPHABET`. GUIDE headings are now imperative ("Use IDs as tokens"),
+  and SECURITY-MODEL links to `#use-ids-as-tokens`. README order follows a survey of 9 repos: caffeine, guava,
+  jackson-databind, assertj, uuid-creator, tsid-creator, hypersistence-tsid, JUG, and ai/nanoid.
