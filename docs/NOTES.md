@@ -179,3 +179,15 @@ The code matches the plan. Quick map:
   from memory: 21 `a` characters pass `URL_ALPHABET`. GUIDE headings are now imperative ("Use IDs as tokens"),
   and SECURITY-MODEL links to `#use-ids-as-tokens`. README order follows a survey of 9 repos: caffeine, guava,
   jackson-databind, assertj, uuid-creator, tsid-creator, hypersistence-tsid, JUG, and ai/nanoid.
+- **Claims audit (2026-12-27):** the owner ruled that we make no AWS guarantee, because nothing was tested on AWS.
+  AWS statements stay only as attributed quotes ("AWS documentation says..."), scoped to Lambda managed runtimes.
+  An independent audit then found these, all now fixed:
+  - The `Alphabet` Javadoc gave `strongSize()` as the "default ID length", a leftover from the old
+    `defaultSize()` design.
+  - `RandomSourceException` cannot occur for power-of-two alphabets, because every byte is usable there.
+  - A third NativePRNG fallback exists: the JVM cannot read `/dev/random` and `/dev/urandom`.
+  - Scaling, UUID and benchmark claims were narrowed to what was measured.
+  Upstream claims now cite `index.js` and `test/index.test.js` lines at nanoid 6.0.2. To check them, run
+  `npm ci --ignore-scripts` in a scratch copy of `docs/known-answers/upstream`, then clone tag `6.0.2`.
+  The benchmarks ran on commit `84abebe`, before later code changes, and have not been run again.
+  Each doc example that shows output must be run first: the guessed `0xFF` example was wrong.

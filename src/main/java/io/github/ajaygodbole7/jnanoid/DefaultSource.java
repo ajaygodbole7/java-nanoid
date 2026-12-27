@@ -8,8 +8,9 @@ import java.security.SecureRandom;
  *
  * <p>One shared {@link SecureRandom} that requests {@code NativePRNG} by name, so a
  * {@code java.security.egd} setting cannot silently switch it to DRBG. Only where
- * {@code NativePRNG} does not exist (Windows, or setups without the SUN provider) does it fall
- * back to {@code new SecureRandom()}. It is created on first use, not when this class loads; a
+ * the JVM does not provide {@code NativePRNG} (Windows, setups without the SUN provider, or a
+ * JVM that cannot read {@code /dev/random} and {@code /dev/urandom}) does it fall back to
+ * {@code new SecureRandom()}, silently. It is created on first use, not when this class loads; a
  * native-image build that initializes this class at build time would still create it there.
  *
  * <p>This class is the single place that decides the default source.

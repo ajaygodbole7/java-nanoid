@@ -26,7 +26,7 @@ This document gives the design of java-nanoid and the reason for each decision.
 ### What the port does not keep
 
 - The port does not give the same ID for the same random bytes.
-  - Upstream reads bytes in a different order.
+  - Upstream reads bytes from the end of each batch (upstream `index.js:36,51`).
   - Upstream keeps a pool between calls.
 - Each difference from upstream has a reason that is specific to Java:
   - No pool, because JVM snapshots copy it.
@@ -65,14 +65,17 @@ This document gives the design of java-nanoid and the reason for each decision.
 - The library requests `NativePRNG` by name.
 - If `NativePRNG` is not available, the library uses `new SecureRandom()`.
 - `NativePRNG` is not available on Windows.
-- `NativePRNG` is not available where the SUN provider is removed. Some FIPS configurations remove it.
+- `NativePRNG` is not available where the SUN provider is removed. A FIPS configuration can remove it.
+- `NativePRNG` is not available if the JVM cannot read `/dev/random` and `/dev/urandom`. Some minimal containers do not have them.
+- The fallback is silent.
 - The library creates the source when it first needs it, not when its class loads.
 - Native image: if you initialize this package at build time, the source goes into the image. Do not mark this package for build-time initialization.
 
 Reasons:
 
-- AWS states that `new SecureRandom()` with `NativePRNG` gives unique values after a Lambda SnapStart restore.
-- AWS states that DRBG and SHA1PRNG do not guarantee unique values.
+- AWS documentation states that, on Lambda managed runtimes, `new SecureRandom()` with `NativePRNG` gives unique values after a SnapStart restore.
+- AWS documentation states that DRBG and SHA1PRNG do not guarantee unique values.
+- We have not tested this on Lambda or any other snapshot platform. The docs make no snapshot guarantee.
 - Duplicate IDs are not acceptable. This reason is more important than speed.
 - A request by name gives `NativePRNG` for any `java.security.egd` value.
 - `new SecureRandom()` gives `NativePRNG` only when the value is exactly `file:/dev/urandom` or `file:/dev/random`.
@@ -83,9 +86,9 @@ Cost:
 - All `NativePRNG` instances in a JVM share one buffer of bytes from `/dev/urandom`.
 - They also share one SHA1PRNG mixer.
 - Each of the two has its own lock. Each call takes both locks, one after the other.
-- One JVM makes approximately 3.5 to 4 million IDs per second, for any number of cores.
-- With 10,000 virtual threads at the same time, Linux makes approximately 0.3 million IDs per second. The locks move from thread to thread.
-- With the default settings, `UUID.randomUUID()` also uses `NativePRNG`. It has the same locks and limits.
+- On the test machines (10 cores, and 6 vCPU), one JVM made about 3.5 to 4.3 million IDs per second. More threads did not increase this. We did not test more cores.
+- With 10,000 virtual threads at the same time, Linux made about 0.3 million IDs per second and macOS about 1.0 million. We did not profile the cause.
+- With the default settings, `UUID.randomUUID()` also uses `NativePRNG` and takes the same locks. We did not measure UUID with many threads.
 - For more speed, give each thread its own `SecureRandom`.
 
 FIPS:
@@ -113,12 +116,13 @@ FIPS:
 - It maps each remaining byte to `byte % n`.
 - Each symbol then has the same probability.
 - This is the same rule as upstream's `customRandom`.
-- Upstream's `customAlphabet` uses a bit mask, then retry, for these alphabets.
-- The library does not use the `customAlphabet` method. In benchmarks, it was 29% to 38% slower on macOS and on Linux.
+- Upstream's `customAlphabet` uses a bit mask, then retry, for these alphabets (upstream `index.js:109-110`).
+- The library does not use the `customAlphabet` method. With `NUMBERS` (10 symbols), that method was 29% to 38% slower in our benchmarks on macOS and on Linux. We did not measure other sizes.
 
 ### Byte requests
 
-- The library requests enough bytes for one round in almost all cases.
+- The first request usually gives enough usable bytes.
+- For some alphabet sizes, about 1 call in 6 needs a second request.
 - If a round does not give enough usable bytes, the library requests more.
 
 ## 4. Alphabets
@@ -136,7 +140,7 @@ JavaScript nanoid accepts any characters. The port rejects other characters for 
 - Non-ASCII characters change to `%XX` sequences in URLs.
 - Many keyboards cannot type non-ASCII characters.
 - Unicode normalization can change non-ASCII characters. Then a stored ID does not match.
-- JavaScript nanoid indexes the alphabet by UTF-16 unit, so emoji break into halves.
+- JavaScript nanoid indexes the alphabet by UTF-16 unit. A character outside the Basic Multilingual Plane, such as an emoji, breaks into two halves (upstream `index.js:37,53`).
 
 Limits:
 
@@ -148,7 +152,7 @@ Limits:
 
 - `URL_ALPHABET` is the nanoid default, in the same order.
 - The other nine constants come from nanoid-dictionary, with the same characters and order.
-- The port does not include `cookieUnsafe`. Upstream states that it is possibly not safe for servers.
+- The port does not include `cookieUnsafe`. Upstream says that it might not be suitable for servers.
 
 ## 5. ID length
 
@@ -212,13 +216,15 @@ Limits:
 
 - The message names the parameter or the problem.
 - The library checks `null` first, then the other rules.
-- No public method throws `NullPointerException`.
+- No public method throws `NullPointerException`. The exception: a `SecureRandom` that you supply can throw one, and it reaches you unchanged.
 - One exception type lets a caller use one `catch` for all bad input.
 
 ### A broken random source throws `RandomSourceException`
 
+- This applies to alphabet sizes that are not a power of two.
 - If a caller's source gives no usable byte in 1,000 rounds, `generate()` stops.
-- JavaScript nanoid has no limit and can loop forever.
+- For alphabets of 2, 4, 8, 16, 32, or 64 symbols, every byte is usable. The library cannot detect a broken source there.
+- JavaScript nanoid `customRandom` has no limit. With a source that gives only rejected bytes, it loops forever (upstream `index.js:48`).
 - A loop that does not stop holds a thread and gives no sign of the problem.
 - An exception is visible in logs.
 - `RandomSourceException` extends `IllegalStateException`, so general handlers also catch it.
@@ -227,7 +233,7 @@ Limits:
 
 - The library does not wrap it.
 - The library keeps no state between calls, so the next call works when the source works again.
-- JavaScript nanoid does the same.
+- JavaScript nanoid does the same. Its test "recovers from crypto errors" checks this.
 
 ## 8. Public API
 
@@ -263,7 +269,7 @@ Limits:
 ### Known answers
 
 - Known answers come from an independent oracle (`docs/known-answers/oracle.py`).
-- The oracle ran before the code existed.
+- The oracle is Python. It shares no code with the library.
 - Nobody changes a known answer to make code pass.
 
 ### Upstream oracle
@@ -277,7 +283,7 @@ Limits:
 ### Bias tests
 
 - An exact test sends each byte value from 0 to 255 through each alphabet size from 2 to 94. This test proves that the mapping has no bias.
-- Chi-square tests check real output for bias by symbol, by position, and by pairs of positions.
+- Chi-square tests check output of the public API, from a seeded SHA1PRNG, for bias by symbol, by position, and by pairs of positions.
 - The chi-square tests use fixed seeds, so they give the same result each time.
 - The limit is p = 0.001. Nobody raises a limit to make code pass.
 

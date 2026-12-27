@@ -25,15 +25,15 @@ import java.util.function.Supplier;
  *
  * <p><b>Randomness.</b> Unless a {@link SecureRandom} is passed in, every generator draws from
  * one shared {@code SecureRandom} that requests the {@code NativePRNG} algorithm by name and falls
- * back to {@code new SecureRandom()} only where {@code NativePRNG} does not exist (Windows, or
- * setups without the SUN provider). AWS states that {@code NativePRNG} gives unique values after an
- * AWS Lambda SnapStart restore. Random bytes are never stored between calls. Generate
- * IDs inside request handlers, not during snapshot initialization.
+ * back to {@code new SecureRandom()} only where the JVM does not provide {@code NativePRNG} (Windows,
+ * setups without the SUN provider, or a JVM that cannot read {@code /dev/random} and
+ * {@code /dev/urandom}). Random bytes are never stored between calls. This library is not
+ * tested on JVM snapshot platforms such as AWS Lambda SnapStart, and makes no claim about uniqueness
+ * after a restore. Generate IDs after a restore, not during snapshot initialization.
  *
  * <p><b>Bring your own source.</b> FIPS deployments should pass their certified
  * {@code SecureRandom} to {@link #of(Alphabet, int, SecureRandom)} and not use {@link #randomNanoId()}.
- * The quality and snapshot safety of a supplied source is the caller's responsibility;
- * AWS states that DRBG and SHA1PRNG do not guarantee unique values after a SnapStart restore.
+ * The quality and snapshot behavior of a supplied source are the caller's responsibility.
  *
  * <p>Two generators are equal only if they are the same object. Generators are not
  * serializable. See {@code docs/DESIGN.md}.
@@ -156,7 +156,8 @@ public final class NanoId implements Supplier<String> {
      * @return a new random ID
      *
      * @throws RandomSourceException if a supplied random source keeps returning bytes
-     *     that cannot be used fairly; the default source does not realistically do this
+     *     that cannot be used fairly (only possible for alphabet sizes that are not a power of
+     *     two); the default source does not realistically do this
      */
     public String generate() {
         return new String(sampler.sample(random), StandardCharsets.ISO_8859_1);

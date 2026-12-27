@@ -18,7 +18,7 @@ The IDs in the examples on this page are random. Your output is different.
 - **No bias.** Each symbol has the same probability, for any alphabet size. Chi-square tests check this.
 - **Small.** Three public types and no runtime dependencies.
 - **Strict.** Bad input throws `IllegalArgumentException`. The message names the problem.
-- **No hangs.** A broken random source throws `RandomSourceException`. The library does not loop forever.
+- **No hangs.** For alphabet sizes that are not a power of two, a random source that gives only unusable bytes throws `RandomSourceException`. The library does not loop forever.
 
 ## When to use it
 
@@ -240,7 +240,7 @@ NanoId.of(null);
 | Size 0 gives `""`. There is no maximum. | Size is 1 to 1024. | An empty ID or a very large ID is always a bug. |
 | `customAlphabet(a, size)` returns a function that takes a size on each call. | The size of a generator does not change. `randomNanoId(size)` takes a size. | `entropyBits()` stays correct for a generator. |
 | Keeps a pool of characters between calls. | Gets new bytes on each call. | JVM snapshots copy a pool. |
-| Has the `cookieUnsafe` dictionary. | Does not have it. | Upstream says that it is not for servers. |
+| Has the `cookieUnsafe` dictionary. | Does not have it. | Upstream says that it might not be suitable for servers. |
 | Has `random(bytes)` and the `nanoid` command-line tool. | Does not have them. | The JDK has `SecureRandom.nextBytes`. A library jar has no command line. |
 | The retry loop has no limit. | Throws `RandomSourceException` after 1,000 empty rounds. | A broken source must fail, not hang. |
 | Has no validator. | Has `isValid`. | Check untrusted input at the edge of your system. |
@@ -250,8 +250,8 @@ NanoId.of(null);
 
 ## Security
 
-- The default source is safe on [AWS Lambda SnapStart](https://docs.aws.amazon.com/lambda/latest/dg/snapstart-uniqueness.html).
-- Make IDs inside the handler, not during init. See [the guide](docs/GUIDE.md#aws-lambda-snapstart-and-other-jvm-snapshots).
+- The library keeps no random bytes between calls.
+- We have not tested the library on AWS Lambda SnapStart, CRaC, or any other JVM snapshot tool. We make no claim about unique IDs after a restore. See [the guide](docs/GUIDE.md#jvm-snapshots).
 - [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md) tells what the library guarantees and what it does not.
 - [SECURITY.md](SECURITY.md) tells how to report a vulnerability.
 

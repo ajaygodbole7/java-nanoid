@@ -5,6 +5,7 @@ This document compares java-nanoid with each export and each test of upstream.
 - The reference is nanoid 6.0.2 (git tag `6.0.2`, commit `3167e10`).
 - The alphabets come from nanoid-dictionary 5.0.0.
 - [DESIGN.md](DESIGN.md) §1 tells what the port keeps.
+- Line numbers in this document refer to upstream `index.js` and `test/index.test.js` at that commit.
 
 Status values:
 
@@ -29,7 +30,7 @@ The source of this list is `package.json` (`exports`, `bin`) and `index.d.ts`.
 | Browser and React Native build (`index.browser.js`) | Not applicable | none | The port runs on the JVM only |
 | Minified build (`nanoid.js`) | Not applicable | none | JavaScript bundle size |
 | nanoid-dictionary: 9 alphabets | Ported | 9 `Alphabet` constants | Same characters, same order (`AlphabetTest.constantMatchesUpstreamExactly`) |
-| nanoid-dictionary: `cookieUnsafe` | Omitted | none | Upstream warns that it is not for servers |
+| nanoid-dictionary: `cookieUnsafe` | Omitted | none | Upstream says that it might not be suitable for servers |
 
 ## Tests
 
@@ -74,10 +75,10 @@ The source of this list is `package.json` (`exports`, `bin`) and `index.d.ts`.
 
 | Upstream test | Status | java-nanoid test | Note |
 |---|---|---|---|
-| supports generator | Adapted | `NanoIdTest.suppliedSecureRandomIsActuallyUsed`, `SamplerKnownAnswersTest.rejectionRejectsTheCutoffAndAboveAndMapsByModulo` | Same rule, but a different byte order and request size. Upstream's bytes give `cccc` there and `cdcc` here |
+| supports generator | Adapted | `NanoIdTest.suppliedSecureRandomIsActuallyUsed`, `SamplerKnownAnswersTest.rejectionRejectsTheCutoffAndAboveAndMapsByModulo` | Same rule, but a different byte order and request size. Upstream's bytes give `cccc` there (upstream `test/index.test.js:297`) and `cdcc` here |
 | is ready for 0 size | Adapted | `NanoIdTest.rejectsSizesOutsideOneTo1024` | Size 0 throws |
 | does not hang when default size is 0 | Not applicable | none | Size 0 is rejected |
-| supports power-of-two alphabets | Adapted | `SamplerKnownAnswersTest.powerOfTwoMasksEachByteIncludingNegativeOnes` | Upstream reads its bytes from the end, so the same bytes give the reversed ID: `dddc` there, `cddd` here |
+| supports power-of-two alphabets | Adapted | `SamplerKnownAnswersTest.powerOfTwoMasksEachByteIncludingNegativeOnes` | Upstream reads its bytes from the end, so the same bytes give the reversed ID: `dddc` there (upstream `test/index.test.js:322`), `cddd` here |
 
 ### `urlAlphabet`
 

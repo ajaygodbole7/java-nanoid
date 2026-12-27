@@ -20,7 +20,8 @@ import org.openjdk.jmh.annotations.State;
  * <ul>
  *   <li>{@code sharedDefault}: {@code randomNanoId()}, one shared NativePRNG (the shipped design, A1).</li>
  *   <li>{@code drbgPerThread}: a <b>reference ceiling only</b>, one DRBG per thread and no shared lock. DRBG
- *       is excluded as a default because it is not unique across snapshot restores; it is here to show
+ *       is excluded as a default because AWS documentation does not guarantee it unique after a SnapStart
+ *       restore; it is here to show
  *       how much the shared lock costs, if anything.</li>
  * </ul>
  */

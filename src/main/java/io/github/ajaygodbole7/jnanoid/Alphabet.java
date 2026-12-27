@@ -49,38 +49,38 @@ public final class Alphabet {
     /**
      * The default nanoid alphabet: {@code A-Z}, {@code a-z}, {@code 0-9}, {@code _}, and {@code -}, in
      * upstream's order.
-     * Safe in URLs, file names, and JSON without encoding. 64 symbols; default ID length 21.
+     * Safe in URLs, file names, and JSON without encoding. 64 symbols; shortest length for 126 bits ({@link #strongSize()}): 21.
      */
     public static final Alphabet URL_ALPHABET = of("57X6y3wQZNzYjJB2L_10pxbackgroundhimselfUTF-8DEMOGRAPHICSVqvt4KW9");
 
-    /** {@code A} to {@code Z}. 26 symbols; default ID length 27. */
+    /** {@code A} to {@code Z}. 26 symbols; shortest length for 126 bits ({@link #strongSize()}): 27. */
     public static final Alphabet UPPERCASE = of("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
 
-    /** {@code a} to {@code z}. 26 symbols; default ID length 27. */
+    /** {@code a} to {@code z}. 26 symbols; shortest length for 126 bits ({@link #strongSize()}): 27. */
     public static final Alphabet LOWERCASE = of("abcdefghijklmnopqrstuvwxyz");
 
-    /** {@code 0} to {@code 9}. 10 symbols; default ID length 38. */
+    /** {@code 0} to {@code 9}. 10 symbols; shortest length for 126 bits ({@link #strongSize()}): 38. */
     public static final Alphabet NUMBERS = of("0123456789");
 
-    /** {@code 0-9}, {@code a-z}, {@code A-Z}. 62 symbols; default ID length 22. */
+    /** {@code 0-9}, {@code a-z}, {@code A-Z}. 62 symbols; shortest length for 126 bits ({@link #strongSize()}): 22. */
     public static final Alphabet ALPHANUMERIC = of("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
 
-    /** {@code 0-9} and {@code a-f}. 16 symbols; default ID length 32. */
+    /** {@code 0-9} and {@code a-f}. 16 symbols; shortest length for 126 bits ({@link #strongSize()}): 32. */
     public static final Alphabet HEXADECIMAL_LOWERCASE = of("0123456789abcdef");
 
-    /** {@code 0-9} and {@code A-F}. 16 symbols; default ID length 32. */
+    /** {@code 0-9} and {@code A-F}. 16 symbols; shortest length for 126 bits ({@link #strongSize()}): 32. */
     public static final Alphabet HEXADECIMAL_UPPERCASE = of("0123456789ABCDEF");
 
     /**
      * Letters and digits without look-alikes such as {@code 1}, {@code l}, {@code I}, {@code 0}, and {@code O}.
-     * Useful when people or AI agents read and retype IDs. 49 symbols; default ID length 23.
+     * Useful when people read and retype IDs. 49 symbols; shortest length for 126 bits ({@link #strongSize()}): 23.
      */
     public static final Alphabet NO_LOOKALIKES = of("346789ABCDEFGHJKLMNPQRTUVWXYabcdefghijkmnpqrtwxyz");
 
     /**
      * Like {@link #NO_LOOKALIKES}, but also without vowels and some other characters, which makes
-     * accidental words, including offensive ones, much less likely. It does not rule them
-     * out: consonant-only strings such as {@code WTF} can still appear. 36 symbols; default ID length 25.
+     * accidental words, including offensive ones, less likely. It does not rule them
+     * out: consonant-only strings such as {@code WTF} can still appear. 36 symbols; shortest length for 126 bits ({@link #strongSize()}): 25.
      */
     public static final Alphabet NO_LOOKALIKES_SAFE = of("6789BCDFGHJKLMNPQRTWbcdfghjkmnpqrtwz");
 

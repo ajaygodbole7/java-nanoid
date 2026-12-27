@@ -11,7 +11,7 @@ This page tells you what java-nanoid guarantees and what it does not guarantee.
 
 - Every ID comes from a `SecureRandom`.
 - There is no insecure mode.
-- The default source is one shared `NativePRNG` instance.
+- The default source is one shared `NativePRNG` instance, if the JVM provides `NativePRNG`. See "Not guaranteed" for the cases where it does not.
 - The library requests `NativePRNG` by name. A `java.security.egd` setting cannot change it to DRBG.
 
 ### Uniform symbols
@@ -21,18 +21,16 @@ This page tells you what java-nanoid guarantees and what it does not guarantee.
 - For other sizes, the library discards each byte at or above the largest multiple of the alphabet size. Then it takes the remainder.
 - Chi-square tests check single positions and pairs of positions.
 
-### Snapshot uniqueness on AWS Lambda SnapStart
+### No stored random bytes
 
-- This guarantee applies to the default source only.
-- The default source is `NativePRNG`.
-- AWS lists `new SecureRandom()` with `NativePRNG` as unique after a SnapStart restore.
-- The library keeps no random bytes between calls. Each buffer is local to one call.
+- The library keeps no random bytes between calls.
+- Each buffer is local to one call.
 
 ### Bad input fails immediately
 
 - Each bad argument throws `IllegalArgumentException`.
 - The message names the bad argument.
-- No public method throws `NullPointerException`.
+- No public method throws `NullPointerException`. The exception: a `SecureRandom` that you supply can throw one, and it reaches you unchanged.
 - `isValid(null)` returns `false`.
 
 ### Safe validation
@@ -48,11 +46,12 @@ This page tells you what java-nanoid guarantees and what it does not guarantee.
 - The library starts no threads.
 - The library uses no `ThreadLocal`.
 
-### A broken random source fails with an error
+### No endless loop
 
-- A source can return bytes that the library cannot use, for example only `0xFF`.
-- After 1,000 rounds with no usable byte, `generate()` throws `RandomSourceException`.
-- The library does not loop forever.
+- For alphabet sizes that are not a power of two, the library rejects some bytes.
+- A source can return only rejected bytes, for example only `0xFF`.
+- After 1,000 rounds with no usable byte, `generate()` throws `RandomSourceException`. It does not loop forever.
+- For alphabets of 2, 4, 8, 16, 32, or 64 symbols, every byte is usable. There is no loop to stop, and the library cannot detect a broken source.
 
 ### No third-party code
 
@@ -67,13 +66,13 @@ This page tells you what java-nanoid guarantees and what it does not guarantee.
 | Strength at the default length | 21 characters give 126 bits only with `URL_ALPHABET`. With `NUMBERS`, 21 characters give about 70 bits. Use `strongSize()` for tokens. |
 | Short IDs resist guessing | The library accepts any length from 1 to 1024. `entropyBits()` tells you the real strength. Protect short codes with rate limits, lockouts, and expiry. |
 | A `SecureRandom` that you supply | If you use `NanoId.of(alphabet, size, random)`, you must check its quality, certification, and snapshot behavior. |
-| Snapshot safety on Windows or without the SUN provider | `NativePRNG` does not exist on Windows. Some FIPS setups remove the SUN provider. Then the default uses `new SecureRandom()`, usually DRBG. AWS does not guarantee unique DRBG values after a restore. |
-| Snapshot safety for IDs made before the snapshot | An ID made during Lambda init or priming is in every restored copy. Make IDs inside the handler. |
-| CRaC and other snapshot tools | Not tested. The only claim is the AWS documentation for Lambda SnapStart. |
+| The default source is `NativePRNG` | The JVM does not provide `NativePRNG` on Windows, without the SUN provider, or when it cannot read `/dev/random` and `/dev/urandom`. Then the default is `new SecureRandom()`, usually DRBG. The fallback is silent. |
+| A broken source is detected | `RandomSourceException` occurs only for alphabet sizes that are not a power of two. Monitor your own `SecureRandom`. |
+| Unique IDs after a JVM snapshot restore | Not tested on AWS Lambda SnapStart, CRaC, or any other tool. If you need this, test it on your platform. Make IDs after the restore, not before the snapshot. [GUIDE.md](GUIDE.md#jvm-snapshots) gives what AWS documentation says. |
 | `isValid` proves that you issued an ID | `isValid` checks length and characters only. Look up the ID to know that it is real. |
 | Token comparison and storage | Compare tokens with `MessageDigest.isEqual`. Store a SHA-256 hash of full-strength tokens. Store an HMAC-SHA256 of short codes. [GUIDE.md](GUIDE.md#use-ids-as-tokens) shows how. |
 | Safety in each output context | All symbols are printable ASCII, so an ID cannot split a log line or a header. `COOKIE_SAFE` and custom alphabets can contain `"`, `'`, `<`, `;`, `%`, or `&`. Encode IDs for HTML, SQL, and URLs as usual. |
-| JDK buffering | "No stored bytes" applies to this library only. `NativePRNG` keeps a buffer of up to 64 KB from `/dev/urandom`. It refills the buffer when the bytes are 100 ms old by the wall clock. After a restore, it normally reads new bytes. AWS does not mention this buffer. No test here checks it. |
+| JDK buffering | "No stored bytes" applies to this library only. `NativePRNG` keeps a buffer of up to 64 KB from `/dev/urandom`. The JDK source refills it when the bytes are 100 ms old by the wall clock. No test here checks this. |
 
 ## FIPS
 
