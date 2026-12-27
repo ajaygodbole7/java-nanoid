@@ -6,8 +6,7 @@ Secure, URL-friendly random IDs for Java 25 and later.
 - Use it for tokens, opaque IDs, and short URLs.
 
 ```java
-String id = NanoId.randomNanoId();
-// "ANt12Wvwo7UOfJ-7240Nj"  (21 characters, 126 bits)
+String id = NanoId.randomNanoId();   // "ANt12Wvwo7UOfJ-7240Nj" (21 characters, 126 bits)
 ```
 
 Each character of an ID is picked at random from a fixed set of characters. This set is the *alphabet*.
@@ -67,11 +66,8 @@ Start with `NanoId.randomNanoId()`. Use `NanoId.of(...)` to choose the alphabet,
 This is like `nanoid()` and `nanoid(size)` in JavaScript. The alphabet is `URL_ALPHABET`.
 
 ```java
-String id = NanoId.randomNanoId();
-// "ANt12Wvwo7UOfJ-7240Nj"
-
-String shortId = NanoId.randomNanoId(10);
-// "bnvKjfgHJh"
+String id = NanoId.randomNanoId();          // "ANt12Wvwo7UOfJ-7240Nj"
+String shortId = NanoId.randomNanoId(10);   // "bnvKjfgHJh"
 ```
 
 ### Choose the alphabet
@@ -80,8 +76,7 @@ This is like `customAlphabet(alphabet)`. The default length is 21 characters.
 
 ```java
 NanoId inviteCodes = NanoId.of(Alphabet.NO_LOOKALIKES_SAFE);
-inviteCodes.generate();
-// "RqrWbjQWQ7BwGCkq9hMFk"
+inviteCodes.generate();   // "RqrWbjQWQ7BwGCkq9hMFk"
 ```
 
 ### Choose the length and the random source
@@ -90,12 +85,10 @@ This is like `customAlphabet(alphabet, size)` and `customRandom`.
 
 ```java
 NanoId shortCodes = NanoId.of(Alphabet.ALPHANUMERIC, 8);
-shortCodes.generate();
-// "4NZBPERd"
+shortCodes.generate();   // "4NZBPERd"
 
 NanoId drbgIds = NanoId.of(Alphabet.URL_ALPHABET, 21, SecureRandom.getInstance("DRBG"));
-drbgIds.generate();
-// "Ou7zMAz0pfurolHfBua4d"
+drbgIds.generate();      // "Ou7zMAz0pfurolHfBua4d"
 ```
 
 `SecureRandom.getInstance` throws the checked `NoSuchAlgorithmException`. Catch it or declare it.
@@ -108,35 +101,42 @@ For FIPS:
 
 ### Strength
 
-- 21 characters give 126 bits only with `URL_ALPHABET` (64 characters).
-- Smaller alphabets give fewer bits.
+Strength tells you how hard an ID is to guess. It is measured in bits:
+
+- An ID with N bits has 2^N possible values. To guess it, an attacker must try up to 2^N values.
+- Each extra bit doubles that work.
+- Each character adds log₂(alphabet size) bits.
+- `URL_ALPHABET` has 64 characters, so each character adds 6 bits. 21 characters give 126 bits.
+- `NUMBERS` has 10 characters, so each digit adds log₂(10) ≈ 3.32 bits. 21 digits give about 69.76 bits. That is why bits can be fractions.
 - For tokens, use `strongSize()`. It gives the shortest length with at least 126 bits.
 
 ```java
-NanoId.of(Alphabet.NUMBERS).entropyBits();
-// 69.76048999263462
-
-Alphabet.NUMBERS.strongSize();
-// 38
+NanoId.of(Alphabet.NUMBERS).entropyBits();   // 69.76048999263462
+Alphabet.NUMBERS.strongSize();               // 38
 
 NanoId tokens = NanoId.of(Alphabet.NUMBERS, Alphabet.NUMBERS.strongSize());
-tokens.generate();
-// "85115925437432077205236501114687192741"
-
-tokens.entropyBits();
-// 126.23326760571977
+tokens.generate();      // "85115925437432077205236501114687192741"
+tokens.entropyBits();   // 126.23326760571977
 ```
 
-### Share one generator
+### Create a generator once, then reuse it
 
-- A `NanoId` is immutable and thread-safe.
-- Make it once. Keep it in a `static final` field or a bean.
-- A `NanoId` is also a `Supplier<String>`.
+Do not call `NanoId.of(...)` for each ID. Create the generator once, for example in a `static final` field or a Spring bean. Then call `generate()` from any thread. A `NanoId` is immutable, so you do not need a lock.
 
 ```java
-NanoId invites = NanoId.of(Alphabet.NO_LOOKALIKES_SAFE);
-Stream.generate(invites).limit(3).toList();
-// [kWMNMBnzTgJcQGr9tNLTj, kp6CkHhz8G8LGH6gJwfwg, p79RNtfgNj7GrKknCmzMk]
+class InviteService {
+    private static final NanoId INVITES = NanoId.of(Alphabet.NO_LOOKALIKES_SAFE);
+
+    String newInvite() {
+        return INVITES.generate();   // "RqrWbjQWQ7BwGCkq9hMFk"
+    }
+}
+```
+
+A `NanoId` is also a `Supplier<String>`, so you can pass it where Java expects a supplier:
+
+```java
+Stream.generate(INVITES).limit(3).toList();   // [kWMNMBnzTgJcQGr9tNLTj, kp6CkHhz8G8LGH6gJwfwg, p79RNtfgNj7GrKknCmzMk]
 ```
 
 ### Check untrusted input
@@ -148,17 +148,10 @@ Stream.generate(invites).limit(3).toList();
 ```java
 NanoId ids = NanoId.of(Alphabet.URL_ALPHABET);
 
-ids.isValid("ANt12Wvwo7UOfJ-7240Nj");
-// true
-
-ids.isValid(null);
-// false
-
-ids.isValid("abc");                    // wrong length
-// false
-
-ids.isValid("ANt12Wvwo7UOfJ+7240Nj");  // '+' is not in URL_ALPHABET
-// false
+ids.isValid("ANt12Wvwo7UOfJ-7240Nj");   // true
+ids.isValid(null);                      // false
+ids.isValid("abc");                     // false: wrong length
+ids.isValid("ANt12Wvwo7UOfJ+7240Nj");   // false: '+' is not in URL_ALPHABET
 ```
 
 ## Alphabets
@@ -195,8 +188,7 @@ Which alphabet to use:
 ```java
 Alphabet crockford = Alphabet.of("0123456789ABCDEFGHJKMNPQRSTVWXYZ");
 
-NanoId.of(crockford, 10).generate();
-// "WKQE50SHEA"
+NanoId.of(crockford, 10).generate();   // "WKQE50SHEA"
 ```
 
 ### Errors

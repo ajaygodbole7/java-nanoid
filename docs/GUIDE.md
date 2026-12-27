@@ -27,9 +27,7 @@ About short IDs:
 - The limit applies to the chance of any collision among all `expectedIds` IDs.
 
 ```java
-int len = Alphabet.ALPHANUMERIC.sizeFor(1_000_000_000L, 1e-6);
-System.out.println(len);
-// 14
+int len = Alphabet.ALPHANUMERIC.sizeFor(1_000_000_000L, 1e-6);   // 14
 
 NanoId links = NanoId.of(Alphabet.ALPHANUMERIC, len);
 ```
