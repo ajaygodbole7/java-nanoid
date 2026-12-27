@@ -48,23 +48,24 @@ NanoId links = NanoId.of(Alphabet.ALPHANUMERIC, len);
 
 ## Use IDs as tokens
 
-- The library makes tokens.
-- Your code compares and stores them.
-- The JDK has the tools for both tasks.
+The library makes tokens. Your code stores and checks them with JDK tools:
+
+- Store a SHA-256 fingerprint, not the token. If your database leaks, the fingerprints do not work as tokens.
+- To check a token, calculate the fingerprint of the presented token and look it up.
 
 ```java
 static final NanoId TOKENS = NanoId.of(Alphabet.URL_ALPHABET); // 126 bits
 
-// Compare in constant time.
-// String.equals stops at the first different character. The time it takes tells an attacker how much matched.
-boolean ok = MessageDigest.isEqual(
-        expected.getBytes(StandardCharsets.US_ASCII), presented.getBytes(StandardCharsets.US_ASCII));
+static String fingerprint(String token) throws NoSuchAlgorithmException {
+    return HexFormat.of().formatHex(
+            MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII)));
+}
 
-// Store a fingerprint, not the token.
-// If your database leaks, the fingerprints do not work as tokens.
-String fingerprint = HexFormat.of().formatHex(
-        MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII)));
+// Issue: give the token to the user, and store only fingerprint(token).
+// Check: if TOKENS.isValid(presented), look up fingerprint(presented).
 ```
+
+If you compare a secret in memory, use `MessageDigest.isEqual`, not `String.equals`. `String.equals` stops at the first different character, so its time tells an attacker how much matched.
 
 ### Short codes need HMAC
 
@@ -135,8 +136,7 @@ If that is all you need, use it. java-nanoid adds these features:
 
 ### A broken random source
 
-- This failure is not bad input.
-- A `SecureRandom` that you supply can return only bytes that the library cannot use.
+- This failure is not bad input. A `SecureRandom` that you supply can return only bytes that the library cannot use.
 - For alphabet sizes that are not a power of two, `generate()` throws `RandomSourceException` after 1,000 such rounds. It does not loop forever.
 - For alphabets of 2, 4, 8, 16, 32, or 64 symbols, every byte is usable. The library cannot detect a broken source there. For example, a source that gives only `0xFF` makes `999999999999999999999` with `URL_ALPHABET`.
 - `RandomSourceException` extends `IllegalStateException`.
@@ -169,9 +169,9 @@ Each copy gets the same memory, including random-number state and any stored ran
 ### What you must do
 
 - If IDs must stay unique after a restore, test that on your platform.
-- Make IDs after the restore, not during init or priming. An ID made before the snapshot is in every copy.
+- Make IDs after the restore, not during init or priming (code that runs before the snapshot to warm up the JVM). An ID made before the snapshot is in every copy.
 - If you supply your own `SecureRandom`, check its behavior after a restore. AWS documentation says that DRBG and SHA1PRNG are not guaranteed unique after a SnapStart restore.
-- On Windows, without the SUN provider, or when the JVM cannot read `/dev/random` and `/dev/urandom`, `NativePRNG` does not exist. The default then uses the JVM default `SecureRandom`, usually DRBG. The library does not tell you.
+- On Windows, without the SUN provider (the JDK security provider that supplies `NativePRNG`), or when the JVM cannot read `/dev/random` and `/dev/urandom`, `NativePRNG` does not exist. The default then uses the JVM default `SecureRandom`, usually DRBG. The library does not tell you.
 
 ### The cost of the shared default source
 
@@ -199,7 +199,9 @@ Test setup:
 | Same machine, Docker `eclipse-temurin:25-jdk`, 6 vCPU, Linux arm64 | 3.86 ± 0.34 M IDs/s (about 260 ns) | 6.09 ± 0.41 M IDs/s |
 
 - Both use the shared default source. In the contention benchmark, more threads did not add throughput for `randomNanoId()`.
-- For more speed, give each thread its own `SecureRandom.getInstance("DRBG")` through `NanoId.of(alphabet, size, random)`.
+- For more speed, give each platform thread its own generator with a DRBG source: `ThreadLocal.withInitial(() -> NanoId.of(alphabet, size, SecureRandom.getInstance("DRBG")))`. Handle the checked exception inside the lambda.
+- Use DRBG, not NativePRNG. All NativePRNG instances share one buffer and its locks.
+- Do not do this with virtual threads. Each virtual thread has its own `ThreadLocal` value, so each task makes and seeds a new DRBG.
 - In the same benchmarks, this gave 15 to 23 M IDs/s with 6 to 10 threads.
 - AWS documentation says that DRBG is not guaranteed unique after a SnapStart restore. See [JVM snapshots](#jvm-snapshots).
 - These numbers come from one machine. Measure on your own hardware.
@@ -207,8 +209,8 @@ Test setup:
 ## Use it with Spring
 
 - You do not need framework support.
-- Make one generator for each type of token.
-- Inject it as a bean.
+- Make one generator bean for each type of token.
+- With more than one `NanoId` bean, inject by name with `@Qualifier`. Otherwise Spring cannot choose and fails at startup.
 
 ```java
 @Configuration
@@ -216,6 +218,20 @@ class TokenConfig {
     @Bean
     NanoId inviteTokens() {
         return NanoId.of(Alphabet.URL_ALPHABET);
+    }
+
+    @Bean
+    NanoId confirmationCodes() {
+        return NanoId.of(Alphabet.NUMBERS, 6);
+    }
+}
+
+@Service
+class InviteService {
+    private final NanoId inviteTokens;
+
+    InviteService(@Qualifier("inviteTokens") NanoId inviteTokens) {
+        this.inviteTokens = inviteTokens;
     }
 }
 ```

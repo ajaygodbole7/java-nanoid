@@ -86,10 +86,8 @@ Cost:
 - All `NativePRNG` instances in a JVM share one buffer of bytes from `/dev/urandom`.
 - They also share one SHA1PRNG mixer.
 - Each of the two has its own lock. Each call takes both locks, one after the other.
-- On the test machines (10 cores, and 6 vCPU), one JVM made about 3.5 to 4.3 million IDs per second. More threads did not increase this. We did not test more cores.
-- With 10,000 virtual threads at the same time, Linux made about 0.3 million IDs per second and macOS about 1.0 million. We did not profile the cause.
-- With the default settings, `UUID.randomUUID()` also uses `NativePRNG` and takes the same locks. We did not measure UUID with many threads.
-- For more speed, give each thread its own `SecureRandom`.
+- These locks limit throughput, and more threads did not increase it in our benchmarks. [GUIDE.md](GUIDE.md#the-cost-of-the-shared-default-source) gives the measured numbers.
+- For more speed, a caller can give each platform thread its own DRBG. [GUIDE.md](GUIDE.md#performance) shows how.
 
 FIPS:
 
@@ -146,7 +144,7 @@ Limits:
 
 - Printable ASCII does not make an ID safe in all contexts.
 - `COOKIE_SAFE` and custom alphabets can contain `"`, `'`, `<`, `;`, `%`, and `&`.
-- The caller must encode IDs for HTML, SQL, and URLs.
+- The caller must encode IDs for HTML and URLs, and use bound parameters in SQL.
 
 ### The constants are the upstream alphabets
 

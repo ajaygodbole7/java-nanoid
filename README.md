@@ -33,6 +33,8 @@ Do not use it for database keys or JPA entity IDs:
 
 - Random keys go to random positions in an index. This makes inserts slow at scale.
 - Use a time-ordered ID: UUIDv7, [TSID](https://github.com/vladmihalcea/hypersistence-tsid), or MongoDB ObjectId.
+- For a public ID, keep the time-ordered primary key. Put the nano ID in a separate column with a unique index.
+- Store IDs with a case-sensitive collation. Some databases compare text without case by default. Then `abc` and `ABC` match.
 
 ## Install
 
@@ -104,6 +106,8 @@ drbgIds.generate();
 // "Ou7zMAz0pfurolHfBua4d"
 ```
 
+`SecureRandom.getInstance` throws the checked `NoSuchAlgorithmException`. Catch it or declare it.
+
 For FIPS:
 
 - Give your certified `SecureRandom` to level 3.
@@ -134,7 +138,7 @@ tokens.entropyBits();
 ### Share one generator
 
 - A `NanoId` is immutable and thread-safe.
-- Make it one time. Keep it in a `static final` field or a bean.
+- Make it once. Keep it in a `static final` field or a bean.
 - A `NanoId` is also a `Supplier<String>`.
 
 ```java
@@ -188,7 +192,7 @@ Which alphabet to use:
 - `URL_ALPHABET` needs no encoding in URLs, headers, or JSON.
 - `NO_LOOKALIKES` is good for IDs that people copy by hand.
 - `NO_LOOKALIKES_SAFE` makes accidental words in customer codes less likely. It does not prevent them.
-- `COOKIE_SAFE` contains `'`, `&`, and `%`. Encode it for HTML, SQL, and URLs.
+- `COOKIE_SAFE` contains `'`, `&`, and `%`. Encode it for HTML and URLs. Use bound parameters in SQL.
 
 ### Your own alphabet
 
@@ -242,7 +246,7 @@ NanoId.of(null);
 | Keeps a pool of characters between calls. | Gets new bytes on each call. | JVM snapshots copy a pool. |
 | Has the `cookieUnsafe` dictionary. | Does not have it. | Upstream says that it might not be suitable for servers. |
 | Has `random(bytes)` and the `nanoid` command-line tool. | Does not have them. | The JDK has `SecureRandom.nextBytes`. A library jar has no command line. |
-| The retry loop has no limit. | Throws `RandomSourceException` after 1,000 empty rounds. | A broken source must fail, not hang. |
+| The retry loop has no limit. | Throws `RandomSourceException` after 1,000 requests for bytes that give no usable byte. | A broken source must fail, not hang. |
 | Has no validator. | Has `isValid`. | Check untrusted input at the edge of your system. |
 | Links to an external calculator. | Has `Alphabet.sizeFor`. | Choose the length of short IDs in code. |
 | `nanoid()`, `customAlphabet`, `customRandom` | `randomNanoId()`, `NanoId.of(...)` | Java naming. |

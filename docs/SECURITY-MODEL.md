@@ -71,7 +71,7 @@ This page tells you what java-nanoid guarantees and what it does not guarantee.
 | Unique IDs after a JVM snapshot restore | Not tested on AWS Lambda SnapStart, CRaC, or any other tool. If you need this, test it on your platform. Make IDs after the restore, not before the snapshot. [GUIDE.md](GUIDE.md#jvm-snapshots) gives what AWS documentation says. |
 | `isValid` proves that you issued an ID | `isValid` checks length and characters only. Look up the ID to know that it is real. |
 | Token comparison and storage | Compare tokens with `MessageDigest.isEqual`. Store a SHA-256 hash of full-strength tokens. Store an HMAC-SHA256 of short codes. [GUIDE.md](GUIDE.md#use-ids-as-tokens) shows how. |
-| Safety in each output context | All symbols are printable ASCII, so an ID cannot split a log line or a header. `COOKIE_SAFE` and custom alphabets can contain `"`, `'`, `<`, `;`, `%`, or `&`. Encode IDs for HTML, SQL, and URLs as usual. |
+| Safety in each output context | All symbols are printable ASCII, so an ID cannot split a log line or a header. `COOKIE_SAFE` and custom alphabets can contain `"`, `'`, `<`, `;`, `%`, or `&`. Encode IDs for HTML and URLs. Use bound parameters in SQL. |
 | JDK buffering | "No stored bytes" applies to this library only. `NativePRNG` keeps a buffer of up to 64 KB from `/dev/urandom`. The JDK source refills it when the bytes are 100 ms old by the wall clock. No test here checks this. |
 
 ## FIPS
