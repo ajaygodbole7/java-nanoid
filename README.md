@@ -10,12 +10,15 @@ String id = NanoId.randomNanoId();
 // "ANt12Wvwo7UOfJ-7240Nj"  (21 characters, 126 bits)
 ```
 
-The IDs in the examples on this page are random. Your output is different.
+Each character of an ID is picked at random from a fixed set of characters. This set is the *alphabet*.
+
+- The default alphabet has 64 characters: `A-Z`, `a-z`, `0-9`, `_`, and `-`.
+- You can choose another alphabet, for example digits only.
 
 ## Features
 
 - **Secure.** Every ID comes from `SecureRandom`. There is no fast, predictable mode.
-- **No bias.** Each symbol has the same probability, for any alphabet size. Chi-square tests check this.
+- **No bias.** Each character in the alphabet has the same chance, for any alphabet size. Chi-square tests check this.
 - **Small.** Three public types and no runtime dependencies.
 - **Strict.** Bad input throws `IllegalArgumentException`. The message names the problem.
 - **No hangs.** For alphabet sizes that are not a power of two, a random source that gives only unusable bytes throws `RandomSourceException`. The library does not loop forever.
@@ -29,12 +32,7 @@ Use it for:
 - Public IDs in URLs.
 - Short links.
 
-Do not use it for database keys or JPA entity IDs:
-
-- Random keys go to random positions in an index. This makes inserts slow at scale.
-- Use a time-ordered ID: UUIDv7, [TSID](https://github.com/vladmihalcea/hypersistence-tsid), or MongoDB ObjectId.
-- For a public ID, keep the time-ordered primary key. Put the nano ID in a separate column with a unique index.
-- Store IDs with a case-sensitive collation. Some databases compare text without case by default. Then `abc` and `ABC` match.
+Do not use it for database keys or JPA entity IDs.
 
 ## Install
 
@@ -62,9 +60,9 @@ Then add the dependency:
 
 ## Quick start
 
-There are three levels. Use the simplest level that does what you need.
+Start with `NanoId.randomNanoId()`. Use `NanoId.of(...)` to choose the alphabet, the length, or the random source.
 
-### Level 1: one call
+### Default alphabet and length
 
 This is like `nanoid()` and `nanoid(size)` in JavaScript. The alphabet is `URL_ALPHABET`.
 
@@ -76,7 +74,7 @@ String shortId = NanoId.randomNanoId(10);
 // "bnvKjfgHJh"
 ```
 
-### Level 2: your alphabet
+### Choose the alphabet
 
 This is like `customAlphabet(alphabet)`. The default length is 21 characters.
 
@@ -86,7 +84,7 @@ inviteCodes.generate();
 // "RqrWbjQWQ7BwGCkq9hMFk"
 ```
 
-### Level 3: your length, and your `SecureRandom` if you want one
+### Choose the length and the random source
 
 This is like `customAlphabet(alphabet, size)` and `customRandom`.
 
@@ -104,13 +102,13 @@ drbgIds.generate();
 
 For FIPS:
 
-- Give your certified `SecureRandom` to level 3.
+- Give your certified `SecureRandom` to `NanoId.of(alphabet, size, random)`.
 - Do not use `randomNanoId()` or the other factory methods. They request `NativePRNG` by name.
 - See [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md#fips).
 
 ### Strength
 
-- 21 characters give 126 bits only with `URL_ALPHABET` (64 symbols).
+- 21 characters give 126 bits only with `URL_ALPHABET` (64 characters).
 - Smaller alphabets give fewer bits.
 - For tokens, use `strongSize()`. It gives the shortest length with at least 126 bits.
 
@@ -170,7 +168,7 @@ ids.isValid("ANt12Wvwo7UOfJ+7240Nj");  // '+' is not in URL_ALPHABET
 - All alphabets keep the upstream characters and order.
 - The default length is 21 characters for each alphabet, as in JavaScript.
 
-| Constant | Symbols | Bits at 21 characters | `strongSize()` | Example (21 characters) |
+| Constant | Characters | Bits at 21 characters | `strongSize()` | Example (21 characters) |
 |---|---|---|---|---|
 | `URL_ALPHABET` | 64: `A–Z a–z 0–9 _ -` | 126.0 | 21 | `X9GnB0On2vrKtTUSdkeqU` |
 | `ALPHANUMERIC` | 62: `0–9 a–z A–Z` | 125.0 | 22 | `g6uSqdzpZcjWU8G5Kc5YH` |
@@ -214,7 +212,7 @@ NanoId.of(crockford, 10).generate();
 | JavaScript nanoid | java-nanoid | Why |
 |---|---|---|
 | Has a `nanoid/non-secure` build. | Always uses `SecureRandom`. | People use an insecure option for tokens by mistake. |
-| Accepts any characters, up to 256 symbols. | Accepts printable ASCII only, 2 to 94 different symbols. | IDs must not contain invisible or accented characters. |
+| Accepts any characters, up to 256 in an alphabet. | Accepts printable ASCII only, 2 to 94 different characters. | IDs must not contain invisible or accented characters. |
 | Size 0 gives `""`. There is no maximum. | Size is 1 to 1024. | An empty ID or a very large ID is always a bug. |
 | `customAlphabet(a, size)` returns a function that takes a size on each call. | The size of a generator does not change. `randomNanoId(size)` takes a size. | `entropyBits()` stays correct for a generator. |
 | Keeps a pool of characters between calls. | Gets new bytes on each call. | JVM snapshots copy a pool. |
