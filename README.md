@@ -60,12 +60,6 @@ Then add the dependency:
 </dependency>
 ```
 
-For Gradle, add `mavenLocal()` to `repositories`, then:
-
-```groovy
-implementation 'io.github.ajaygodbole7:java-nanoid:0.1.0-SNAPSHOT'
-```
-
 ## Quick start
 
 There are three levels. Use the simplest level that does what you need.
@@ -202,35 +196,15 @@ Which alphabet to use:
 
 ```java
 Alphabet crockford = Alphabet.of("0123456789ABCDEFGHJKMNPQRSTVWXYZ");
-crockford.toString();
-// Alphabet[size=32, symbols=0123456789ABCDEFGHJKMNPQRSTVWXYZ]
 
 NanoId.of(crockford, 10).generate();
 // "WKQE50SHEA"
-
-NanoId.of(Alphabet.NUMBERS, 6).toString();
-// NanoId[size=6, alphabet=0123456789]
 ```
 
 ### Errors
 
-All bad input throws `IllegalArgumentException`:
-
-```java
-Alphabet.of("aab");
-// alphabet symbol 'a' (U+0061) at index 1 duplicates index 0
-
-Alphabet.of("a b");
-// alphabet symbol U+0020 at index 1 is not printable ASCII ('!' to '~')
-
-NanoId.of(Alphabet.NUMBERS, 0);
-// size must be from 1 to 1024, but was 0
-
-NanoId.of(null);
-// alphabet must not be null
-```
-
-[docs/GUIDE.md](docs/GUIDE.md#errors) lists all the error messages.
+- Bad input throws `IllegalArgumentException`. The message names the problem.
+- [docs/GUIDE.md](docs/GUIDE.md#errors) lists all the error messages.
 
 ## Differences from JavaScript nanoid
 
@@ -261,16 +235,7 @@ NanoId.of(null);
 
 ## Documentation
 
-[docs/GUIDE.md](docs/GUIDE.md) has these topics:
-
-- How to choose a length with `sizeFor`.
-- How to compare and store tokens.
-- When the JDK alone is sufficient.
-- How to share IDs with JavaScript.
-- All error messages.
-- JVM snapshots.
-- Performance measurements.
-- Spring configuration.
+[docs/GUIDE.md](docs/GUIDE.md) covers length, tokens, when the JDK alone is enough, JavaScript, errors, JVM snapshots, performance, and Spring.
 
 ## Build
 
