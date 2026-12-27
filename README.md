@@ -157,7 +157,7 @@ ids.isValid("ANt12Wvwo7UOfJ+7240Nj");   // false: '+' is not in URL_ALPHABET
 ## Alphabets
 
 - `URL_ALPHABET` is the nanoid default.
-- The other nine come from [nanoid-dictionary](https://github.com/CyberAP/nanoid-dictionary).
+- The other nine come from the JavaScript alphabet library that goes with nanoid.
 - All alphabets keep the characters and order of the JavaScript libraries.
 - The default length is 21 characters for each alphabet, as in JavaScript.
 
@@ -239,4 +239,4 @@ NanoId.of(crockford, 10).generate();   // "WKQE50SHEA"
 
 - License: MIT. See [LICENSE](LICENSE).
 - Based on [nanoid](https://github.com/ai/nanoid) by Andrey Sitnik.
-- The alphabets come from [nanoid-dictionary](https://github.com/CyberAP/nanoid-dictionary) by Stanislav Lashmanov.
+- The alphabets come from nanoid-dictionary by Stanislav Lashmanov.
