@@ -97,7 +97,7 @@ If you must use certified cryptography (FIPS 140):
 
 - Give your certified `SecureRandom` to `NanoId.of(alphabet, size, random)`.
 - Do not use `randomNanoId()` or the other factory methods. They request `NativePRNG` by name, which can bypass the certified generator that your setup configures.
-- See [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md#fips).
+- See [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md#certified-cryptography-fips-140).
 
 ### Strength
 
