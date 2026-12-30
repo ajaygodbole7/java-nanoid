@@ -60,7 +60,8 @@ final class RejectionSampler implements Sampler {
 
     /**
      * Bytes to request for {@code missing} symbols: the expected need plus a small margin,
-     * so one round usually suffices. For some alphabet sizes, about one call in six needs a second round.
+     * so one round usually suffices. At length 21, a second round is needed in at most about 17% of
+     * calls (an alphabet of 87 symbols); for 10 symbols, about 1 call in 4,000.
      */
     private int batchFor(int missing) {
         int expected = Math.ceilDiv(missing * 256, cutoff);

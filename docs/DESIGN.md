@@ -18,9 +18,9 @@ This document gives the design of java-nanoid and the reason for each decision.
 - The same alphabets, with the same characters in the same order.
 - The same default length: 21 characters for every alphabet.
 - The same sampling rules as `customRandom`:
-  - A bit mask for alphabets of 2, 4, 8, 16, 32, or 64 symbols.
+  - A bit mask for alphabets of 2, 4, 8, 16, 32, or 64 characters.
   - A cutoff, then the remainder, for other sizes.
-  - Each symbol has the same probability.
+  - Each character has the same probability.
 - IDs that both libraries accept. An ID from one library has the correct alphabet and length for the other.
 
 ### What the port does not keep
@@ -32,13 +32,12 @@ This document gives the design of java-nanoid and the reason for each decision.
   - No pool, because JVM snapshots copy it.
   - `SecureRandom` only.
   - A default source that JVM flags cannot change.
-  - Java 25 idioms.
 - The README section "Differences from JavaScript nanoid" lists each difference and its reason.
 - `docs/UPSTREAM.md` compares the port with each upstream export and test.
 
 ### Purpose
 
-- The library makes and validates random IDs for opaque tokens, URLs, and temporary IDs.
+- The library makes and validates random IDs for tokens, API keys, short URLs, and IDs that reveal nothing (such as a time or a counter).
 - This is the same purpose as JavaScript nanoid.
 - The library requires Java 25 or later.
 - It has no runtime dependencies.
@@ -46,17 +45,17 @@ This document gives the design of java-nanoid and the reason for each decision.
 ### Out of scope
 
 - **Database keys.**
-  - Random keys put rows in random index positions. This makes inserts slow at scale.
+  - Each insert goes to a random place in the index, so inserts slow down as the table grows.
   - Use a time-ordered ID for a database key: UUIDv7, TSID, or MongoDB ObjectId.
 - **Token comparison, token storage, and prefixes such as `pay_`.**
-  - The JDK and one line of caller code do these tasks.
+  - The JDK classes `MessageDigest` and `Mac` do these tasks.
   - `docs/GUIDE.md` shows how.
 
 ## 2. Random source
 
 ### Every ID comes from `SecureRandom`
 
-- There is no fast, predictable mode like `nanoid/non-secure`.
+- There is no mode that uses a non-cryptographic generator, like `nanoid/non-secure`.
 - An insecure option is easy to use for tokens by mistake.
 - The parameter type for a caller's source is `SecureRandom`, not `Random`.
 
@@ -65,34 +64,34 @@ This document gives the design of java-nanoid and the reason for each decision.
 - The library requests `NativePRNG` by name.
 - If `NativePRNG` is not available, the library uses `new SecureRandom()`.
 - `NativePRNG` is not available on Windows.
-- `NativePRNG` is not available where the SUN provider is removed. A FIPS configuration can remove it.
-- `NativePRNG` is not available if the JVM cannot read `/dev/random` and `/dev/urandom`. Some minimal containers do not have them.
+- `NativePRNG` is not available where the SUN provider is removed. A configuration for certified cryptography (FIPS 140) can remove it.
+- `NativePRNG` is not available if the JVM cannot read `/dev/random` and `/dev/urandom`.
 - The fallback is silent.
 - The library creates the source when it first needs it, not when its class loads.
-- Native image: if you initialize this package at build time, the source goes into the image. Do not mark this package for build-time initialization.
+- GraalVM native image: if you initialize this package at build time, the source goes into the image. Do not mark this package for build-time initialization.
 
 Reasons:
 
 - AWS documentation states that, on Lambda managed runtimes, `new SecureRandom()` with `NativePRNG` gives unique values after a SnapStart restore.
-- AWS documentation states that DRBG and SHA1PRNG do not guarantee unique values.
+- AWS documentation states that the JDK `DRBG` (deterministic random bit generator) and `SHA1PRNG` algorithms do not guarantee unique values after a SnapStart restore.
 - We have not tested this on Lambda or any other snapshot platform. The docs make no snapshot guarantee.
-- Duplicate IDs are not acceptable. This reason is more important than speed.
+- Duplicate IDs are not acceptable. Unique IDs matter more than speed.
 - A request by name gives `NativePRNG` for any `java.security.egd` value.
 - `new SecureRandom()` gives `NativePRNG` only when the value is exactly `file:/dev/urandom` or `file:/dev/random`.
-- Other values give DRBG. This includes the common value `file:/dev/./urandom`.
+- Other values give `DRBG`. This includes the common value `file:/dev/./urandom`.
 
 Cost:
 
 - All `NativePRNG` instances in a JVM share one buffer of bytes from `/dev/urandom`.
-- They also share one SHA1PRNG mixer.
+- They also share one `SHA1PRNG` instance. `NativePRNG` mixes its output with the bytes from `/dev/urandom`.
 - Each of the two has its own lock. Each call takes both locks, one after the other.
 - These locks limit throughput, and more threads did not increase it in our benchmarks. [GUIDE.md](GUIDE.md#the-cost-of-the-shared-default-source) gives the measured numbers.
-- For more speed, a caller can give each platform thread its own DRBG. [GUIDE.md](GUIDE.md#performance) shows how.
+- For more speed, a caller can give each platform thread its own `DRBG`. [GUIDE.md](GUIDE.md#performance) shows how.
 
 FIPS:
 
 - The caller must give a certified `SecureRandom` to `NanoId.of(alphabet, size, random)`.
-- A request for `NativePRNG` by name can bypass the certified generator.
+- If the SUN provider is still installed, a request by name gets `NativePRNG`. `NativePRNG` is not the certified generator.
 
 ### The library keeps no random bytes between calls
 
@@ -100,34 +99,34 @@ FIPS:
 - JavaScript nanoid keeps a pool of pre-generated ID characters.
 - A JVM snapshot copies such a pool into each copy of the JVM. The copies then make the same IDs.
 
-## 3. From bytes to symbols
+## 3. From bytes to characters
 
 ### Power-of-two alphabets use a bit mask
 
-- This applies to alphabets of 2, 4, 8, 16, 32, or 64 symbols.
+- This applies to alphabets of 2, 4, 8, 16, 32, or 64 characters.
 - The library uses `byte & (n - 1)`.
-- 256 is a multiple of `n`, so each symbol has the same probability.
+- 256 is a multiple of `n`, so each character has the same probability.
 
 ### Other alphabets use a cutoff, then the remainder
 
 - The library rejects each byte at or above `256 - 256 % n`.
 - It maps each remaining byte to `byte % n`.
-- Each symbol then has the same probability.
+- Each character then has the same probability.
 - This is the same rule as upstream's `customRandom`.
 - Upstream's `customAlphabet` uses a bit mask, then retry, for these alphabets (upstream `index.js:109-110`).
-- The library does not use the `customAlphabet` method. With `NUMBERS` (10 symbols), that method was 29% to 38% slower in our benchmarks on macOS and on Linux. We did not measure other sizes.
+- The library does not use mask-and-retry. With `NUMBERS` (10 characters), mask-and-retry was 29% to 38% slower in our benchmarks on macOS and on Linux. We did not measure other sizes.
 
 ### Byte requests
 
-- The first request usually gives enough usable bytes.
-- For some alphabet sizes, about 1 call in 6 needs a second request.
-- If a round does not give enough usable bytes, the library requests more.
+- At length 21, a second request is needed in at most about 17% of calls (an alphabet of 87 characters).
+- For 10 digits, it is about 1 call in 4,000.
+- If one request does not give enough usable bytes, the library requests only the missing bytes.
 
 ## 4. Alphabets
 
 ### An alphabet is a validated `Alphabet` object
 
-- `Alphabet.of(String)` checks the symbols one time.
+- `Alphabet.of(String)` checks the characters one time.
 - A generator then cannot get a bad alphabet.
 
 ### An alphabet has 2 to 94 different printable ASCII characters (`!` to `~`)
@@ -159,7 +158,7 @@ Limits:
 - This is the same as JavaScript nanoid.
 - A Java generator and a JavaScript generator then accept the IDs of each other.
 - With `URL_ALPHABET`, 21 characters give 126 bits.
-- With a smaller alphabet, 21 characters give less. For 10 digits, they give approximately 70 bits.
+- With a smaller alphabet, 21 characters give less. For 10 digits, they give 69.8 bits.
 
 ### `Alphabet.strongSize()` gives the shortest length with at least 126 bits
 
@@ -175,23 +174,22 @@ Limits:
 
 - JavaScript nanoid returns an empty string for length 0. It has no maximum.
 - An empty ID is always an error.
-- A very large length is almost always a typing error.
+- The longest strong length is 126 (an alphabet of 2 characters). A length above 1024 is far past any real need.
 
 ### Short IDs are permitted
 
-- A 6-digit code is correct if the system limits guesses.
+- A 6-digit code is correct if the system limits how many guesses an attacker gets (rate limits, lockouts, expiry).
 - The library cannot know this.
 - `entropyBits()` gives the strength of each generator.
 
 ### `Alphabet.sizeFor(expectedIds, maxCollisionProbability)` gives the shortest length for a collision limit
 
-- It uses the union bound `p ≤ n(n−1) / (2N)`. This bound never gives a risk that is too low.
-- It calculates with exact arithmetic.
+- It uses the formula `p ≤ n(n−1) / (2N)`. The real chance of a collision is never higher than this value.
 - Collisions are still possible. A database must have a unique constraint.
 
 ### Arithmetic
 
-- All length calculations use exact integer arithmetic.
+- All length calculations use `BigInteger` and `BigDecimal`.
 - No comparison uses floating point.
 
 ## 6. Validation
@@ -205,7 +203,7 @@ Limits:
 ### Use
 
 - `isValid` screens input at an API boundary.
-- One check sends junk, injection attempts, and missing values to a 400 response.
+- One check rejects wrong lengths, wrong characters, injection attempts, and `null` with HTTP 400 (Bad Request).
 - `isValid` does not prove that the system issued the ID. A database lookup does that.
 
 ## 7. Errors
@@ -220,8 +218,8 @@ Limits:
 ### A broken random source throws `RandomSourceException`
 
 - This applies to alphabet sizes that are not a power of two.
-- If a caller's source gives no usable byte in 1,000 rounds, `generate()` stops.
-- For alphabets of 2, 4, 8, 16, 32, or 64 symbols, every byte is usable. The library cannot detect a broken source there.
+- If a caller's source gives no usable byte in 1,000 requests for bytes in a row, `generate()` stops.
+- For alphabets of 2, 4, 8, 16, 32, or 64 characters, every byte is usable. The library cannot detect a broken source there.
 - JavaScript nanoid `customRandom` has no limit. With a source that gives only rejected bytes, it loops forever (upstream `index.js:48`).
 - A loop that does not stop holds a thread and gives no sign of the problem.
 - An exception is visible in logs.
@@ -252,7 +250,7 @@ Limits:
 ### Type behavior
 
 - `NanoId` implements `Supplier<String>`. `get()` calls `generate()`.
-- `Alphabet` compares by symbols.
+- `Alphabet` compares by characters.
 - `NanoId` compares by identity. Two generators with the same alphabet and size can have different random sources.
 - Neither type is `Serializable`. Serialization of a generator would copy its random source.
 - `toString()` shows the alphabet and the size. It never shows random data.
@@ -266,29 +264,29 @@ Limits:
 
 ### Known answers
 
-- Known answers come from an independent oracle (`docs/known-answers/oracle.py`).
-- The oracle is Python. It shares no code with the library.
+- Known answers come from an independent reference program (`docs/known-answers/oracle.py`).
+- The program is Python. It shares no code with the library.
 - Nobody changes a known answer to make code pass.
 
-### Upstream oracle
+### Upstream reference program
 
-- A second oracle runs upstream itself: `docs/known-answers/upstream/upstream.mjs`.
+- A second reference program runs upstream itself: `docs/known-answers/upstream/upstream.mjs`.
 - It is pinned to nanoid 6.0.2 and nanoid-dictionary 5.0.0.
-- `UpstreamConformanceTest` checks the four properties of section 1 against its output.
-- The owner runs the oracle again only when the pinned versions change.
+- `UpstreamConformanceTest` checks the four rules in section 1, "What the port keeps", against its output.
+- The owner runs this program again only when the pinned versions change.
 - CI does not need Node.
 
 ### Bias tests
 
 - An exact test sends each byte value from 0 to 255 through each alphabet size from 2 to 94. This test proves that the mapping has no bias.
-- Chi-square tests check output of the public API, from a seeded SHA1PRNG, for bias by symbol, by position, and by pairs of positions.
+- Chi-square tests check output of the public API, from a seeded `SHA1PRNG`, for bias by character, by position, and by pairs of positions.
 - The chi-square tests use fixed seeds, so they give the same result each time.
-- The limit is p = 0.001. Nobody raises a limit to make code pass.
+- The test fails if p < 0.001. Nobody changes this limit to make code pass.
 
 ### Other tests
 
-- Property tests check general rules with many generated inputs and fixed seeds.
-- Mutation testing (PIT) must detect 100% of mutants.
+- Property tests check rules with many generated inputs and fixed seeds. For example, every generated ID passes `isValid`, and `sizeFor` never gives a shorter length for more IDs.
+- Mutation testing (PIT) makes small changes to the code and checks that a test fails for each one. Tests must catch 100% of them.
 - A reflection test calls each public method with `null` in each reference parameter.
 
 ### Rule
